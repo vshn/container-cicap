@@ -1,7 +1,7 @@
 FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS builder
 
 RUN apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y autoconf curl build-essential clamav clamav-daemon libarchive-dev libatomic1 libtool
+    DEBIAN_FRONTEND=noninteractive apt-get install -y autoconf curl build-essential git clamav clamav-daemon libarchive-dev libatomic1 libtool
 
 WORKDIR /tmp
 # renovate: datasource=github-tags depName=c-icap/c-icap-server
@@ -19,11 +19,13 @@ RUN curl -L -o "c-icap.tar.gz" "https://github.com/c-icap/c-icap-server/archive/
 
 # renovate: datasource=github-tags depName=darold/squidclamav
 ENV SQUIDCLAMAV_VERSION=7.5
+# Commit 79c54f2 (PR #75: force Content-Disposition on multipart) is not in any release tag yet.
+# Revert to a tagged release + renovate github-tags marker once upstream ships it.
+ENV SQUIDCLAMAV_COMMIT=79c54f2c020a75f4075ed574a3bb0e64ddf434cf
 
-RUN curl -L -o "squidclamav.tar.gz" "https://github.com/darold/squidclamav/archive/refs/tags/v${SQUIDCLAMAV_VERSION}.tar.gz" && \
-    mkdir squidclamav && \
-    tar -xzf squidclamav.tar.gz  --strip-components=1 -C squidclamav && \
+RUN git clone https://github.com/darold/squidclamav squidclamav && \
     cd squidclamav && \
+    git checkout "$SQUIDCLAMAV_COMMIT" && \
     ./configure --prefix=/usr/local/squidclamav --with-c-icap=/usr/local/c-icap && \
     make && make install
 
